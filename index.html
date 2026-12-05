@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Tagback | Lost &amp; Found for your school or colony</title>
+  <meta name="description" content="Post a lost or found item, get matched, and connect privately. No phone numbers or emails are ever shown.">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Caveat:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top"><div class="wrap bar"><a class="brand" href="./" aria-label="Tagback home"><svg class="logo" viewBox="0 0 48 48" width="32" height="32" aria-hidden="true"><rect x="22" width="4" height="8" fill="currentColor"/><rect x="8" y="8" width="32" height="36" fill="currentColor"/><rect x="18" y="13" width="12" height="4" fill="var(--card)"/><rect x="15" y="24" width="18" height="5" fill="var(--card)"/><rect x="21.5" y="24" width="5" height="14" fill="var(--card)"/><rect x="34" y="34" width="10" height="10" fill="#10B981" stroke="var(--card)" stroke-width="2"/></svg><span>Tagback</span></a><div class="hbtns"><a class="btn" href="help.html">Next steps</a><button class="btn" data-act="theme" type="button">Theme</button></div></div></header>
+  <main class="wrap home-main">
+    <section class="hero">
+      <div>
+        <h1>Somebody out there is waiting for this.</h1>
+        <p>Post a lost or found item. The board matches it quietly. Messages stay private — no phone numbers, no emails, ever shown.</p>
+        <div class="cta"><a class="btn big primary" href="board.html">Search the board</a><a class="btn big" href="board.html#report">Post an item</a></div>
+      </div>
+      <div class="stack" aria-hidden="true">
+        <div class="tagcard"><i class="hole"></i><span class="badge lost">LOST</span><i></i><i></i><i></i></div>
+        <div class="tagcard"><i class="hole"></i><span class="badge found">FOUND</span><i></i><i></i><i></i></div>
+        <div class="tagcard"><i class="hole"></i><span class="badge returned">RETURNED</span><i></i><i></i><i></i></div>
+      </div>
+    </section>
+
+    <section class="home-recent" id="homeRecent" aria-label="Latest posts"></section>
+
+    <section class="home-returned" id="homeReturned" aria-label="Recent reunions"></section>
+
+    <ol class="steps" aria-label="How it works">
+      <li><b>1</b><h2>Post it</h2><p>Name the item, pick a category, and drop a location. Takes under a minute.</p></li>
+      <li><b>2</b><h2>Get matched</h2><p>The board finds likely counterparts on its own. No searching needed.</p></li>
+      <li><b>3</b><h2>Claim privately</h2><p>Messages live here, behind a PIN. Nothing leaves the app.</p></li>
+      <li><b>4</b><h2>Hand it back</h2><p>Meet somewhere safe, mark it returned, and that's it.</p></li>
+    </ol>
+  </main>
+  <script>
+    (function () {
+      var t = 'light';
+      try { t = localStorage.getItem('lfb.theme') || 'light'; } catch (e) {}
+      document.documentElement.dataset.theme = t;
+      document.addEventListener('click', function (e) {
+        if (!e.target.closest('[data-act="theme"]')) return;
+        t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+        try { localStorage.setItem('lfb.theme', t); } catch (x) {}
+      });
+
+      /* ---- Live recent items ---- */
+      var STORE_KEY = 'lostfound.board.v1';
+      function esc(s) { return String(s||'').replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]);}); }
+      function fmt(iso) { var d=new Date(iso); return isNaN(d)?'':d.toLocaleDateString([],{day:'numeric',month:'short'}); }
+
+      var items = [];
+      try { var d = JSON.parse(localStorage.getItem(STORE_KEY)); if (Array.isArray(d)) items = d; } catch(e){}
+
+      // Mirror the same stale filter the board uses: lost items older than 60 days with no return.
+      var DAY = 864e5;
+      function stale(i) { return !i.returned && i.status === 'lost' && Date.now() - new Date(i.datetime) > 60 * DAY; }
+
+      var live = items.filter(function(i){ return !i.returned && !stale(i); })
+                      .sort(function(a,b){ return b.created - a.created; }).slice(0,3);
+      var returned = items.filter(function(i){ return i.returned && i.thankNote; })
+                          .sort(function(a,b){ return (b.returnedAt||0) - (a.returnedAt||0); }).slice(0,6);
+      var liveCount = items.filter(function(i){ return !i.returned && !stale(i); }).length;
+
+      var recentEl = document.getElementById('homeRecent');
+      var returnedEl = document.getElementById('homeReturned');
+
+      if (live.length) {
+        var html = '<h2 class="home-section-title">On the board right now</h2><div class="home-cards">';
+        live.forEach(function(it) {
+          var statusClass = it.status === 'lost' ? 'lost' : 'found';
+          html += '<a class="home-card" href="board.html">'
+            + '<span class="badge '+statusClass+'">'+it.status.toUpperCase()+'</span>'
+            + '<strong>'+esc(it.name)+'</strong>'
+            + '<span class="home-card-loc">'+esc(it.location)+'</span>'
+            + '<span class="home-card-date">'+fmt(it.datetime)+'</span>'
+            + '</a>';
+        });
+        html += '</div><p class="home-boardlink"><a href="board.html">See all '+liveCount+' items on the board →</a></p>';
+        recentEl.innerHTML = html;
+      }
+
+      if (returned.length) {
+        var rhtml = '<h2 class="home-section-title">Made it home</h2><div class="home-notes">';
+        returned.forEach(function(it) {
+          rhtml += '<div class="home-note">'
+            + '<span class="note-stamp">RETURNED</span>'
+            + '<p class="note-text">'+esc(it.thankNote)+'</p>'
+            + '<span class="note-who">— '+esc(it.alias)+'</span>'
+            + '</div>';
+        });
+        rhtml += '</div>';
+        returnedEl.innerHTML = rhtml;
+      }
+    })();
+  </script>
+</body>
+</html>
